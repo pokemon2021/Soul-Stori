@@ -1971,7 +1971,7 @@ function renderDash(){
   const agingPanel=agingOn?`<div class="panel" style="margin-bottom:14px"><div class="panel-h" style="justify-content:space-between"><div style="display:flex;align-items:center;gap:8px"><span>⏳</span><div class="panel-t">Aging Stock</div></div><button class="btn" onclick="toggleAging()" style="font-size:11px">Alerts: On</button></div><div class="snap">${ageTiles}</div>${slow.length?`<div style="font-size:11px;color:var(--stone-l);margin:12px 0 4px">Slow movers — in stock ${AGE_TH}+ months</div>${slowRows}`:'<div class="dash-empty">No slow movers — all stock is fresh. 🎉</div>'}</div>`:`<div class="panel" style="margin-bottom:14px"><div class="panel-h" style="justify-content:space-between"><div style="display:flex;align-items:center;gap:8px"><span>⏳</span><div class="panel-t">Aging Stock</div></div><button class="btn btn-gold" onclick="toggleAging()" style="font-size:11px">Alerts: Off</button></div><div class="dash-empty">Aging alerts are paused. Click <b>Alerts: Off</b> to turn them back on.</div></div>`;
 
   el('dash-body').innerHTML=`
-    <div class="dh-head"><div><div class="dh-title">Dashboard &amp; Reports</div><div class="dh-sub">Your collection at a glance · ${total} pieces</div></div></div>
+    <div class="dh-head"><div><div class="dh-title">Dashboard &amp; Reports</div><div class="dh-sub">Your collection at a glance · ${total} pieces</div></div>${canFinance?`<button class="btn" onclick="exportStoneReport()" title="Total in-stock weight per stone type (carats + kg)">&#128142; Stone Weight Report</button>`:''}</div>
     <div class="mcards">${mcards}</div>
     <div class="dgrid c2">
       <div class="panel"><div class="panel-h"><span>📊</span><div class="panel-t">Inventory Status</div></div>${donut}</div>
@@ -2098,6 +2098,26 @@ function exportFin(){
   items.filter(i=>i.status==='removed').forEach(i=>rows.push(['LOSS',i.sku,i.name,n(i.cost),'','','',-n(i.cost),i.removedReason||'',i.removedDate||'']));
   const csv=rows.map(r=>r.map(c=>{const s=String(c==null?'':c);return /[,"]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}).join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));a.download='SoulStori_ProfitLoss_'+new Date().toISOString().slice(0,10)+'.csv';a.click();
+}
+// Total in-stock (available only) weight per stone type — carats + kg. Admin/finance only.
+function exportStoneReport(){
+  if(!canFinance){alert('This report is restricted — ask your admin for access.');return;}
+  const n=v=>(typeof v==='number'&&!isNaN(v))?v:0;
+  const g={};
+  items.filter(i=>i.status==='available').forEach(i=>{
+    const name=(i.stone||'').trim()||'Unspecified';
+    const key=name.toLowerCase();
+    if(!g[key])g[key]={name,pieces:0,cts:0,kg:0};
+    g[key].pieces++;g[key].cts+=n(i.wtCts);g[key].kg+=n(i.wtKg);
+  });
+  const list=Object.values(g).sort((a,b)=>b.cts-a.cts);
+  if(!list.length){alert('No in-stock pieces to report.');return;}
+  const rows=[['Stone Type','Pieces In Stock','Total Weight (Carats)','Total Weight (kg)']];
+  let tp=0,tc=0,tk=0;
+  list.forEach(s=>{rows.push([s.name,s.pieces,s.cts.toFixed(2),s.kg.toFixed(3)]);tp+=s.pieces;tc+=s.cts;tk+=s.kg;});
+  rows.push(['TOTAL',tp,tc.toFixed(2),tk.toFixed(3)]);
+  const csv=rows.map(r=>r.map(c=>{const s=String(c==null?'':c);return /[,"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}).join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));a.download='SoulStori_StoneWeight_'+new Date().toISOString().slice(0,10)+'.csv';a.click();
 }
 
 // ═══════════════════════════════════════════════════════════════
