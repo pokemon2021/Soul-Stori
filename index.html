@@ -1197,7 +1197,7 @@ function setC(id,val){el(id).checked=!!val;}
 // ═══════════════════════════════════════════════════════════════
 function showOnly(v){if(v!=='scan')stopCameraScan();['inv','scan','dash','move','fin','cust','tasks','enq'].forEach(x=>el('view-'+x).classList.toggle('hidden',x!==v));}
 function setNav(id){document.querySelectorAll('.nav').forEach(n=>n.classList.remove('active'));const e=el(id);if(e)e.classList.add('active');}
-function goHome(){QF=null;SC=null;SD=1;catModeOn=false;el('srchInp').value='';el('srchX').classList.add('hidden');['fIdol','fStone','fSize','fLoc','fStatus'].forEach(id=>el(id).value='');showOnly('inv');setNav('nav-inv');el('grid-c').classList.remove('cat-mode');el('cat-mode-bar').classList.add('hidden');el('btn-cat-mode').classList.remove('hidden');runFilter();}
+function goHome(){QF=null;SC=null;SD=1;catModeOn=false;catSel.clear();el('srchInp').value='';el('srchX').classList.add('hidden');['fIdol','fStone','fSize','fLoc','fStatus'].forEach(id=>el(id).value='');showOnly('inv');setNav('nav-inv');el('grid-c').classList.remove('cat-mode');el('cat-mode-bar').classList.add('hidden');el('btn-cat-mode').classList.remove('hidden');runFilter();}
 function goScan(){showOnly('scan');setNav('nav-scan');setTimeout(()=>el('scan-inp').focus(),50);}
 function goDash(){QF=null;showOnly('dash');setNav('nav-dash');runFilter();renderDash();}
 function goMoves(){showOnly('move');setNav('nav-move');loadMoves();}
@@ -1883,7 +1883,7 @@ function printQRSheet(){
 // CATALOGUE PDF
 // ═══════════════════════════════════════════════════════════════
 function startCatMode(){catModeOn=true;el('cat-mode-bar').classList.remove('hidden');el('btn-cat-mode').classList.add('hidden');el('grid-c').classList.add('cat-mode');updateCatBar();}
-function endCatMode(){catModeOn=false;el('cat-mode-bar').classList.add('hidden');el('btn-cat-mode').classList.remove('hidden');el('grid-c').classList.remove('cat-mode');}
+function endCatMode(){catModeOn=false;catSel.clear();el('cat-mode-bar').classList.add('hidden');el('btn-cat-mode').classList.remove('hidden');el('grid-c').classList.remove('cat-mode');updateCatBar();render();}
 function selAll(){filtered.forEach(item=>catSel.add(item.id));updateCatBar();render();}
 function clearCat(){catSel.clear();updateCatBar();render();}
 function updateCatBar(){const n=catSel.size;el('cat-ct').textContent=n+' piece'+(n!==1?'s':'')+' selected';}
