@@ -1180,7 +1180,10 @@ function finishLoad(){
 // ═══════════════════════════════════════════════════════════════
 const EM=[['Ganesha','🐘'],['Ganesh','🐘'],['Ganpati','🐘'],['Tirthankar','🏛️'],['Parashvanath','🏛️'],['Gautam Swami','🏛️'],['Nakoda','🏛️'],['Mahavir','🏛️'],['Buddha','🧘'],['Krishna','🪈'],['Radha','🪈'],['Shiva','🔱'],['Shivji','🔱'],['Shivling','🔱'],['Lakshmi','✨'],['Laxmi','✨'],['Padmavati','✨'],['Saraswati','📿'],['Hanuman','🙏'],['Sai Baba','🙏'],['Balaji','🙏'],['Silver','🥈'],['Yantra','🔯'],['Elephant','🐘'],['Artifact','🏺']];
 function getEM(n){if(!n)return'💎';const l=n.toLowerCase();for(const[k,v]of EM){if(l.includes(k.toLowerCase()))return v;}return'💎';}
-function effSt(item){if(item.status==='sold')return'sold';if(item.status==='removed')return'removed';if(item.status==='reserved')return'reserved';if(!item.price&&!item.por)return'no-price';return'available';}
+// A piece's state is its status alone. A missing price is a data gap, not a state: it has its own
+// quick filter and dashboard card, and must not stop a piece from reading as available.
+function effSt(item){if(item.status==='sold')return'sold';if(item.status==='removed')return'removed';if(item.status==='reserved')return'reserved';return'available';}
+function needsPrice(item){return !item.price&&!item.por&&item.status!=='sold';}
 function dispWt(item){const p=[];if(item.wtCts)p.push(parseFloat(item.wtCts).toLocaleString()+' cts');if(item.wtKg){const v=parseFloat(item.wtKg);p.push(v>=1?v.toFixed(v%1===0?0:2)+' kg':(v*1000).toFixed(0)+' g');}return p.join(' / ')||'—';}
 function fp(v){if(!v)return null;if(v>=10000000)return'₹'+(v/10000000).toFixed(1)+'Cr';if(v>=100000)return'₹'+(v/100000).toFixed(v%100000===0?0:1)+'L';if(v>=1000)return'₹'+(v/1000).toFixed(v%1000===0?0:1)+'K';return'₹'+v;}
 function fpF(v){return v?'₹'+v.toLocaleString('en-IN'):'—';}
@@ -1435,7 +1438,7 @@ function runFilter(){
   filtered=items.filter(item=>{
     if(q){const fs=[item.sku,item.name,item.subcat,item.stone,item.loc,item.certNo,item.notes,item.origin,item.category];if(!fs.some(f=>(f||'').toLowerCase().includes(q)))return false;}
     if(fI&&item.name!==fI)return false;if(fS&&item.stone!==fS)return false;if(fSz&&item.sizecat!==fSz)return false;if(fL&&item.loc!==fL)return false;if(fSt&&item.status!==fSt)return false;
-    if(QF){const st=effSt(item);if(QF==='no-price'&&st!=='no-price')return false;if(QF==='no-photo'&&item.hasPhoto)return false;if(QF==='certified'&&!item.certified)return false;if(QF==='sold'&&item.status!=='sold')return false;if(QF==='removed'&&item.status!=='removed')return false;if(QF==='reserved'&&item.status!=='reserved')return false;}
+    if(QF){const st=effSt(item);if(QF==='no-price'&&!needsPrice(item))return false;if(QF==='no-photo'&&item.hasPhoto)return false;if(QF==='certified'&&!item.certified)return false;if(QF==='sold'&&item.status!=='sold')return false;if(QF==='removed'&&item.status!=='removed')return false;if(QF==='reserved'&&item.status!=='reserved')return false;}
     return true;
   });
   if(SC){filtered.sort((a,b)=>{let av=a[SC],bv=b[SC];if(av==null&&bv==null)return 0;if(av==null)return SD;if(bv==null)return -SD;return typeof av==='string'?av.localeCompare(bv)*SD:(av-bv)*SD;});}
@@ -1469,7 +1472,7 @@ function updateCounts(){
   el('hs-tot').textContent=items.length;el('hs-av').textContent=av;el('hs-cert').textContent=cert;
   el('hs-val').textContent=val>=100000?'₹'+(val/100000).toFixed(0)+'L':'₹'+(val/1000).toFixed(0)+'K';
   el('nc-all').textContent=items.length;
-  el('nc-np').textContent=items.filter(i=>!i.price&&!i.por&&i.status!=='sold').length;
+  el('nc-np').textContent=items.filter(needsPrice).length;
   el('nc-nph').textContent=items.filter(i=>!i.hasPhoto).length;
   el('nc-ce').textContent=cert;
   el('nc-sold').textContent=items.filter(i=>i.status==='sold').length;
@@ -1929,7 +1932,7 @@ function ageMonths(item){ if(!item||!item.createdAt) return null; const d=new Da
 function toggleAging(){ agingOn=!agingOn; localStorage.setItem('ss_aging',agingOn?'1':'0'); renderDash(); }
 function renderDash(){
   const av=items.filter(i=>effSt(i)==='available').length,sold=items.filter(i=>i.status==='sold').length,cert=items.filter(i=>i.certified).length;
-  const noP=items.filter(i=>!i.price&&!i.por&&i.status!=='sold').length,noPh=items.filter(i=>!i.hasPhoto).length;
+  const noP=items.filter(needsPrice).length,noPh=items.filter(i=>!i.hasPhoto).length;
   const val=items.filter(i=>i.price&&i.status!=='sold').reduce((s,i)=>s+i.price,0);
   const removedCt=items.filter(i=>i.status==='removed').length;
   const salesVal=items.filter(i=>i.status==='sold'&&i.soldPrice).reduce((s,i)=>s+i.soldPrice,0);
