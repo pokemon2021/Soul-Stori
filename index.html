@@ -122,6 +122,10 @@ header{background:var(--stone);padding:0 20px;display:flex;align-items:center;ju
 
 /* ── GRID ── */
 .grid-view{padding:14px 18px;display:grid;grid-template-columns:repeat(auto-fill,minmax(188px,1fr));gap:12px}
+.gh{grid-column:1/-1;display:flex;align-items:baseline;gap:9px;padding:12px 2px 3px;border-bottom:1px solid var(--border)}
+.gh:first-child{padding-top:0}
+.gh-t{font-family:'Cormorant Garamond',serif;font-size:18px;font-weight:600;color:var(--stone);letter-spacing:.02em}
+.gh-c{font-size:10px;font-weight:600;color:var(--gold);background:var(--gold-pp);padding:2px 8px;border-radius:20px}
 .card{background:var(--w);border-radius:12px;overflow:hidden;border:1.5px solid var(--border);cursor:pointer;transition:all .2s;box-shadow:var(--sh);position:relative}
 .card:hover{transform:translateY(-2px);box-shadow:0 8px 28px rgba(44,40,37,.12);border-color:var(--gold-l)}
 .card.sel{border:2.5px solid var(--gold);box-shadow:0 0 0 3px rgba(184,147,90,.18)}
@@ -550,6 +554,7 @@ input:checked+.tog-sl:before{transform:translateX(15px)}
       <div class="tb-title" id="tb-title">All Inventory</div>
       <div class="tb-r">
         <div class="vtog"><button class="vbtn active" id="vb-g" onclick="setVM('grid')">&#8862;</button><button class="vbtn" id="vb-t" onclick="setVM('table')">&#9776;</button></div>
+        <button class="btn btn-blue" id="btn-grp" onclick="toggleGrp()" title="Group by idol, ordered by SKU serial">&#8862; Grouped</button>
         <button class="btn btn-blue" onclick="startCatMode()" id="btn-cat-mode">&#128203; Catalogue</button>
         <button class="btn" onclick="openQRPrint()" id="btn-qr" title="Print QR labels">&#9707; Print Labels</button>
         <button class="btn" onclick="doExport()">&#11015; CSV</button>
@@ -874,7 +879,7 @@ function sbFetch(path, opts) {
 }
 
 // ── STATE ─────────────────────────────────────────────────────
-let items=[], filtered=[], editId=null, detId=null, VM='grid', QF=null, SC=null, SD=1;
+let items=[], filtered=[], editId=null, detId=null, VM='grid', QF=null, SC=null, SD=1, GRP=true;
 const catSel=new Set();
 let catModeOn=false, currentUser=null, userRole='', canFinance=false;
 const signedUrlCache={};
@@ -1484,7 +1489,7 @@ function fillDropdowns(){
 function renderGrid(data){
   const c=el('grid-c');
   if(!data.length){c.innerHTML='<div class="empty"><div class="empty-ic">💎</div><div class="empty-t">No pieces found</div><p style="font-size:12px;margin-top:4px;color:var(--stone-l)"><a href="#" onclick="goHome();return false" style="color:var(--gold)">Clear all filters</a></p></div>';return;}
-  c.innerHTML=data.map(item=>{
+  const cardHTML=item=>{
     const st=effSt(item),dc=st==='available'?'s-av':st==='sold'?'s-sold':st==='reserved'?'s-res':st==='removed'?'s-removed':'s-np';
     const pr=item.price?fp(item.price):item.por?'On request':'—';
     const photoUrl=gdUrl(item.photoUrl);
@@ -1501,8 +1506,24 @@ function renderGrid(data){
         <div class="card-stone">${esc(item.stone||'—')}${item.loc?` · ${esc(item.loc)}`:''}</div>
         <div class="card-ft"><div class="card-price">${pr}</div><div class="card-wt">${dispWt(item)}</div></div>
       </div></div>`;
+  };
+  c.innerHTML=GRP?gridGrouped(data,cardHTML):data.map(cardHTML).join('');
+}
+// Grouped grid: one section per idol name, pieces ordered by their SKU serial (sold last, as elsewhere)
+function gridGrouped(data,cardHTML){
+  const g=new Map();
+  data.forEach(i=>{const k=((i.name||'').trim())||'Unnamed';if(!g.has(k))g.set(k,[]);g.get(k).push(i);});
+  return [...g.keys()].sort((a,b)=>a.localeCompare(b)).map(k=>{
+    const rows=g.get(k).slice().sort((a,b)=>{
+      const za=a.status==='sold'?1:0,zb=b.status==='sold'?1:0;if(za!==zb)return za-zb;
+      const sa=skuSerial(a.sku),sb=skuSerial(b.sku);
+      if(sa===null&&sb===null)return String(a.sku||'').localeCompare(String(b.sku||''));
+      if(sa===null)return 1;if(sb===null)return -1;return sa-sb;
+    });
+    return '<div class="gh"><span class="gh-t">'+esc(k)+'</span><span class="gh-c">'+rows.length+'</span></div>'+rows.map(cardHTML).join('');
   }).join('');
 }
+function toggleGrp(){GRP=!GRP;const b=el('btn-grp');if(b){b.innerHTML=GRP?'&#8862; Grouped':'&#8862; Ungrouped';b.classList.toggle('btn-blue',GRP);}render();}
 function renderTable(data){
   const c=el('tbl-c');
   if(!data.length){c.innerHTML='<div class="empty"><div class="empty-ic">💎</div><div class="empty-t">No pieces found</div></div>';return;}
@@ -1513,7 +1534,7 @@ function renderTable(data){
     }).join('')+'</tbody></table>';
 }
 function render(){if(VM==='grid')renderGrid(filtered);else renderTable(filtered);}
-function setVM(m){VM=m;el('grid-c').classList.toggle('hidden',m!=='grid');el('tbl-c').classList.toggle('hidden',m!=='table');el('vb-g').classList.toggle('active',m==='grid');el('vb-t').classList.toggle('active',m==='table');render();}
+function setVM(m){VM=m;if(el('btn-grp'))el('btn-grp').classList.toggle('hidden',m!=='grid');el('grid-c').classList.toggle('hidden',m!=='grid');el('tbl-c').classList.toggle('hidden',m!=='table');el('vb-g').classList.toggle('active',m==='grid');el('vb-t').classList.toggle('active',m==='table');render();}
 
 // ═══════════════════════════════════════════════════════════════
 // DETAIL PANEL
