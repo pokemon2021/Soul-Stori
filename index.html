@@ -1507,19 +1507,23 @@ function renderGrid(data){
         <div class="card-ft"><div class="card-price">${pr}</div><div class="card-wt">${dispWt(item)}</div></div>
       </div></div>`;
   };
-  c.innerHTML=GRP?gridGrouped(data,cardHTML):data.map(cardHTML).join('');
+  c.innerHTML=GRP?gridGrouped(data,cardHTML):gridFlat(data,cardHTML);
 }
+// Ascending SKU serial; sold stay last as elsewhere, unparseable SKUs after those
+function bySerial(a,b){
+  const za=a.status==='sold'?1:0,zb=b.status==='sold'?1:0;if(za!==zb)return za-zb;
+  const sa=skuSerial(a.sku),sb=skuSerial(b.sku);
+  if(sa===null&&sb===null)return String(a.sku||'').localeCompare(String(b.sku||''));
+  if(sa===null)return 1;if(sb===null)return -1;return sa-sb;
+}
+// Ungrouped grid: serial order, so a new piece lands on its number instead of at the end (an explicit column sort still wins)
+function gridFlat(data,cardHTML){return (SC?data:data.slice().sort(bySerial)).map(cardHTML).join('');}
 // Grouped grid: one section per idol name, pieces ordered by their SKU serial (sold last, as elsewhere)
 function gridGrouped(data,cardHTML){
   const g=new Map();
   data.forEach(i=>{const k=((i.name||'').trim())||'Unnamed';if(!g.has(k))g.set(k,[]);g.get(k).push(i);});
   return [...g.keys()].sort((a,b)=>a.localeCompare(b)).map(k=>{
-    const rows=g.get(k).slice().sort((a,b)=>{
-      const za=a.status==='sold'?1:0,zb=b.status==='sold'?1:0;if(za!==zb)return za-zb;
-      const sa=skuSerial(a.sku),sb=skuSerial(b.sku);
-      if(sa===null&&sb===null)return String(a.sku||'').localeCompare(String(b.sku||''));
-      if(sa===null)return 1;if(sb===null)return -1;return sa-sb;
-    });
+    const rows=g.get(k).slice().sort(bySerial);
     return '<div class="gh"><span class="gh-t">'+esc(k)+'</span><span class="gh-c">'+rows.length+'</span></div>'+rows.map(cardHTML).join('');
   }).join('');
 }
